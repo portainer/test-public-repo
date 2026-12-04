@@ -46,6 +46,8 @@ spec:
       labels:
         app: runtime-updates-test-wmllv8x3
         managed-by: portainer-run
+      annotations:
+        portainer-run/redeployed-at: '2026-12-04T03:10:02.150Z'
     spec:
       securityContext:
         seccompProfile:
