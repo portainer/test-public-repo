@@ -47,7 +47,7 @@ spec:
         app: runtime-updates-test-hi6ovqpd
         managed-by: portainer-run
       annotations:
-        portainer-run/redeployed-at: '2026-12-04T03:38:20.285Z'
+        portainer-run/redeployed-at: '2026-12-04T03:38:41.845Z'
     spec:
       securityContext:
         seccompProfile:
