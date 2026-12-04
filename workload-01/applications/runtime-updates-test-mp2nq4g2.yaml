@@ -46,6 +46,8 @@ spec:
       labels:
         app: runtime-updates-test-mp2nq4g2
         managed-by: portainer-run
+      annotations:
+        portainer-run/redeployed-at: '2026-12-04T03:49:36.560Z'
     spec:
       securityContext:
         seccompProfile:
