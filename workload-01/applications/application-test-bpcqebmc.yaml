@@ -1,0 +1,262 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: application-test-bpcqebmc-data
+  namespace: applications
+  labels:
+    app: application-test-bpcqebmc
+    managed-by: portainer-run
+  annotations:
+    portainer-run/deploy-type: vibe
+    portainer-run/git-target-id: 960309b0-a545-4a30-b3d2-f3ccd48efa61
+    portainer-run/git-branch: master
+    portainer-run/git-path: workload-01/applications/application-test-bpcqebmc.yaml
+    portainer-run/runtime: nginx
+    portainer-run/vibe-source-path: workload-01/applications/application-test-bpcqebmc/src
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: application-test-bpcqebmc
+  namespace: applications
+  labels:
+    app: application-test-bpcqebmc
+    managed-by: portainer-run
+  annotations:
+    portainer-run/deploy-type: vibe
+    portainer-run/git-target-id: 960309b0-a545-4a30-b3d2-f3ccd48efa61
+    portainer-run/git-branch: master
+    portainer-run/git-path: workload-01/applications/application-test-bpcqebmc.yaml
+    portainer-run/runtime: nginx
+    portainer-run/vibe-source-path: workload-01/applications/application-test-bpcqebmc/src
+    portainer-run/size: S
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: application-test-bpcqebmc
+  template:
+    metadata:
+      labels:
+        app: application-test-bpcqebmc
+        managed-by: portainer-run
+      annotations:
+        portainer-run/sandbox: 'off'
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      initContainers:
+        - name: vibe-web-guard
+          image: nginxinc/nginx-unprivileged:alpine
+          command:
+            - sh
+            - '-c'
+            - >-
+              cp -a /etc/nginx/conf.d/. /guard/ && printf '%s' 'location ~ /\.(?!well-known/) { deny all; }
+
+              ' > /guard/run-deny-dotfiles.inc && sed -i '/^server {/a include /etc/nginx/conf.d/run-deny-dotfiles.inc;'
+              /guard/default.conf && grep -q run-deny-dotfiles.inc /guard/default.conf
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /guard
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: portainer-run-sandbox
+                optional: true
+        - name: vibe-sync
+          image: alpine/git:latest
+          command:
+            - sh
+            - '-c'
+            - >-
+              git clone --depth 1 --branch='master' --
+              "https://${GIT_USERNAME}:${GIT_TOKEN}@"'github.com/portainer/test-public-repo' '/tmp/repo' && rm -rf
+              '/tmp/repo/.git' && rm -rf '/usr/share/nginx/html/.git' '/usr/share/nginx/html/.env' && mkdir -p
+              '/usr/share/nginx/html' && cp -r '/tmp/repo/workload-01/applications/application-test-bpcqebmc/src/.'
+              '/usr/share/nginx/html/' && rm -rf '/tmp/repo'
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 512Mi
+          volumeMounts:
+            - name: app-data
+              mountPath: /usr/share/nginx/html
+          env:
+            - name: GIT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: application-test-bpcqebmc-git-credentials
+                  key: username
+            - name: GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: application-test-bpcqebmc-git-credentials
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          envFrom:
+            - configMapRef:
+                name: portainer-run-sandbox
+                optional: true
+        - name: vibe-env
+          image: busybox:1.36
+          command:
+            - sh
+            - '-c'
+            - rm -f /usr/share/nginx/html/.env
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          volumeMounts:
+            - name: app-data
+              mountPath: /usr/share/nginx/html
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          envFrom:
+            - configMapRef:
+                name: portainer-run-sandbox
+                optional: true
+      containers:
+        - name: application-test-bpcqebmc
+          image: nginxinc/nginx-unprivileged:alpine
+          command:
+            - sh
+            - '-c'
+            - nginx -g 'daemon off;'
+          workingDir: /usr/share/nginx/html
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          volumeMounts:
+            - name: app-data
+              mountPath: /usr/share/nginx/html
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              cpu: '1'
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: portainer-run-sandbox
+                optional: true
+            - secretRef:
+                name: application-test-bpcqebmc-app-secrets
+          env:
+            - name: PORT
+              value: '8080'
+      volumes:
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: application-test-bpcqebmc-data
+        - name: nginx-conf
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: application-test-bpcqebmc
+  namespace: applications
+  labels:
+    app: application-test-bpcqebmc
+    managed-by: portainer-run
+  annotations:
+    portainer-run/deploy-type: vibe
+    portainer-run/git-target-id: 960309b0-a545-4a30-b3d2-f3ccd48efa61
+    portainer-run/git-branch: master
+    portainer-run/git-path: workload-01/applications/application-test-bpcqebmc.yaml
+    portainer-run/runtime: nginx
+    portainer-run/vibe-source-path: workload-01/applications/application-test-bpcqebmc/src
+spec:
+  type: ClusterIP
+  selector:
+    app: application-test-bpcqebmc
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: application-test-bpcqebmc
+  namespace: applications
+  labels:
+    app: application-test-bpcqebmc
+    managed-by: portainer-run
+  annotations:
+    portainer-run/deploy-type: vibe
+    portainer-run/git-target-id: 960309b0-a545-4a30-b3d2-f3ccd48efa61
+    portainer-run/git-branch: master
+    portainer-run/git-path: workload-01/applications/application-test-bpcqebmc.yaml
+    portainer-run/runtime: nginx
+    portainer-run/vibe-source-path: workload-01/applications/application-test-bpcqebmc/src
+    kubernetes.io/ingress.class: traefik
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: application-test-bpcqebmc.e2e.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: application-test-bpcqebmc
+                port:
+                  number: 8080
