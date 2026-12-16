@@ -215,13 +215,6 @@ metadata:
   labels:
     app: application-test-gwjwxdz5
     managed-by: portainer-run
-  annotations:
-    portainer-run/deploy-type: vibe
-    portainer-run/git-target-id: 6f408741-8096-4322-968c-e53c08495b1f
-    portainer-run/git-branch: master
-    portainer-run/git-path: workload-01/applications/application-test-gwjwxdz5.yaml
-    portainer-run/runtime: nginx
-    portainer-run/vibe-source-path: workload-01/applications/application-test-gwjwxdz5/src
 spec:
   type: ClusterIP
   selector:
@@ -240,17 +233,11 @@ metadata:
     app: application-test-gwjwxdz5
     managed-by: portainer-run
   annotations:
-    portainer-run/deploy-type: vibe
-    portainer-run/git-target-id: 6f408741-8096-4322-968c-e53c08495b1f
-    portainer-run/git-branch: master
-    portainer-run/git-path: workload-01/applications/application-test-gwjwxdz5.yaml
-    portainer-run/runtime: nginx
-    portainer-run/vibe-source-path: workload-01/applications/application-test-gwjwxdz5/src
     kubernetes.io/ingress.class: traefik
 spec:
   ingressClassName: traefik
   rules:
-    - host: application-test-gwjwxdz5.e2e.localhost
+    - host: application-test-gwjwxdz5-edited.e2e.localhost
       http:
         paths:
           - path: /
