@@ -48,7 +48,7 @@ spec:
         managed-by: portainer-run
       annotations:
         portainer-run/sandbox: 'off'
-        portainer-run/redeployed-at: '2026-12-16T01:41:35.776Z'
+        portainer-run/redeployed-at: '2026-12-16T01:41:58.782Z'
     spec:
       securityContext:
         seccompProfile:
